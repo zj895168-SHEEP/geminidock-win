@@ -1,15 +1,23 @@
 **简体中文** | [English](README.en.md)
 
-# GeminiDock-Win
+# 🚀 GeminiDock-Win
+
+### **让 Windows 上的 Antigravity / Claude Code / Cursor / Codex 额度直接翻倍（2× Quota）！**
 
 [![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4?logo=windows)](README.md)
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B%20(Zero%20Deps)-339933?logo=node.js)](package.json)
 [![MCP Ready](https://img.shields.io/badge/MCP-Stdio%20Server-10B981)](#接入你的-ai-客户端)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**零依赖 Windows 后台 MCP 子代理**：通过本机 Chrome DevTools Protocol (`127.0.0.1:9229`)，把你已登录的 **Gemini 网页版（Pro / Ultra）** 变成纯后台、零弹窗的标准 MCP 服务，供 **Antigravity、Claude Code、Cursor、Codex** 直接调用。
+> **Antigravity / Claude Code / Cursor 额度总是不够用，花钱订阅的 Gemini Pro / Ultra 网页版却天天放着吃灰？**
+> Mac 版 `GeminiDock` 爆火却写死了“不支持 Windows”——现在，**Windows 用户终于有了自己的纯后台零依赖方案！**
 
-> **核心痛点解决**：在 Windows 上将深度联网调研、长文案/批量提示词、双视角盲审、以及 **Gemini 网页端生图** 无声卸载给网页版独立额度池——**不抢前台窗口、不动鼠标键盘、不覆盖剪贴板、不需要 `ngrok`/`cloudflared` 公网隧道、不提取解密浏览器 Cookie**。
+**GeminiDock-Win** 是一个单文件、**零第三方依赖**的 Windows 后台 **MCP (Model Context Protocol) 子代理服务器**。它通过本机回环 Chrome DevTools Protocol (`127.0.0.1:9229`)，把你已登录的 **Gemini 网页版（Pro / Ultra / Neon / Deep Think / 联网搜索 / 网页端作图）** 变成静默待命的“第二算力引擎”，供 **Antigravity、Claude Code、Cursor、Codex** 等所有 MCP 客户端随时后台派活：
+
+- 🔥 **榨干闲置网页额度，大幅省下主力额度**：把联网深度调研、50–100 组提示词批量扩写、长文案、代码/方案双模型盲审，全部后台卸载给 Gemini 网页版独立配额池。
+- 🎨 **不止写字，还能后台自动作图 + 无损导出高清原图**：直接调用 Gemini 网页端生图能力，通过离屏 `<canvas>` 绕过 `blob:` 失效与 CORS 限制，**全分辨率原图（实测 `1752×2336`）自动保存到本地文件夹**！
+- 👻 **真后台、零打扰**：独立 Chrome Profile 最小化挂在后台，发题、等待、回收全程 DOM 静默执行——**不抬升窗口、不抢鼠标键盘、不覆盖系统剪贴板**，你在前台照常打字聊天做设计。
+- 🛡️ **四零极简架构**：**零 `npm install` 依赖**（纯 Node 22+ 原生 `fetch` + `WebSocket`）、**零公网隧道**（无需 `ngrok` / `cloudflared`）、**零 Cookie 逆向解密**（不碰浏览器密码库）、**零账号切换折腾**（一次登录永久复用）。
 
 ---
 

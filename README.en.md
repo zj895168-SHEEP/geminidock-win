@@ -1,15 +1,23 @@
 [简体中文](README.md) | **English**
 
-# GeminiDock-Win
+# 🚀 GeminiDock-Win
+
+### **Double Your AI Quota on Windows — Turn Gemini Web (Pro / Ultra) Into a Silent Background MCP Subagent!**
 
 [![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4?logo=windows)](README.en.md)
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B%20(Zero%20Deps)-339933?logo=node.js)](package.json)
-[![MCP Ready](https://img.shields.io/badge/MCP-Stdio%20Server-10B981)](#connect-your-ai-client)
+[![MCP Ready](https://img.shields.io/badge/MCP-Stdio%20Server-10B981)](#quick-start-3-steps)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Zero-dependency Windows background MCP subagent**: turns your logged-in **Gemini Web (Pro / Ultra)** session into a silent, zero-popup Model Context Protocol (MCP) server over local Chrome DevTools Protocol (`127.0.0.1:9229`) for **Antigravity, Claude Code, Cursor, and Codex**.
+> **Burning through Antigravity, Claude Code, Cursor, or Codex quota while your paid Gemini Pro / Ultra web subscription sits idle?**
+> macOS got `GeminiDock`, and now **Windows 10/11 users finally have a zero-dependency, background-native MCP bridge!**
 
-> Offload web research, batch prompt/copy generation, second-opinion reviews, and **Gemini Web image generation** to your independent Gemini Web quota pool — **no window focus stealing, no mouse/keyboard hijacking, no clipboard clobbering, no public tunnel (`ngrok`/`cloudflared`), and no cookie decryption**.
+**GeminiDock-Win** is a single-file, **zero-dependency** Windows **MCP (Model Context Protocol) server** powered by local Chrome DevTools Protocol (`127.0.0.1:9229`). It turns your logged-in **Gemini Web (`gemini.google.com/app` — Pro / Ultra / Neon / Deep Think / Web Search / Image Generation)** into an always-ready background AI worker for **Antigravity, Claude Code, Cursor, and Codex**:
+
+- 🔥 **Offload Heavy Work, Save 80%+ Host Quota**: Delegate deep web research, batch prompt/copy generation, long-form analysis, and second-opinion reviews to your separate Gemini Web quota pool.
+- 🎨 **Native Gemini Web Image Generation + Auto Full-Res Export**: Trigger Gemini image generation silently in the background and automatically export full-resolution images (tested up to `1752×2336`) straight to disk via offscreen `<canvas>` — bypassing revoked `blob:` URLs and CORS.
+- 👻 **100% Silent Background Execution**: Runs inside an isolated, minimized Chrome/Edge profile. **No window popups, no focus stealing, no mouse/keyboard hijacking, and no clipboard clobbering.**
+- 🛡️ **Zero-Friction Architecture**: **Zero `npm` dependencies** (native Node 22+ `fetch` & `WebSocket`), **zero public tunnels** (no `ngrok` or `cloudflared`), and **zero cookie decryption**.
 
 ---
 
