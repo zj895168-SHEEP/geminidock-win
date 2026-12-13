@@ -1,0 +1,19 @@
+# Dedicated browser profile (contains personal Google session cookies & cache - NEVER commit!)
+chrome-profile/
+profile/
+
+# Generated outputs & temporary files
+images/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.tmp
+*.log
+
+# Local environment & OS noise
+.env
+.env.*
+node_modules/
+.DS_Store
+Thumbs.db
