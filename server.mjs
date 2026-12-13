@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CDP_PORT = Number(process.env.GEMINIDOCK_PORT || 9229);
 const CDP_HOST = "127.0.0.1";
+const MIN_COOLDOWN_MS = Number(process.env.GEMINIDOCK_COOLDOWN_MS || 5000);
 const PROFILE_DIR = process.env.GEMINIDOCK_PROFILE || path.join(__dirname, "chrome-profile");
 const GEMINI_URL = "https://gemini.google.com/app";
 const CHROME_CANDIDATES = [
@@ -26,6 +27,8 @@ const CHROME_CANDIDATES = [
 ].filter(Boolean);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const humanPause = (min, max) => sleep(randInt(min, max));
 
 function findBrowser() {
   for (const p of CHROME_CANDIDATES) {
@@ -164,8 +167,10 @@ async function withGeminiPage(fn) {
   await cdp.connect();
   try {
     await cdp.send("Runtime.enable");
+    await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
     return await fn(cdp, target);
   } finally {
+    await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: false }).catch(() => {});
     cdp.close();
   }
 }
@@ -196,8 +201,9 @@ async function getStatus() {
   }
 }
 
-// Serialize single-task execution so concurrent tool calls never collide on the same page
+// Serialize single-task execution + enforce human-like cooldown between requests
 let taskQueue = Promise.resolve();
+let lastRequestFinishedAt = 0;
 function enqueue(fn) {
   const run = taskQueue.then(fn, fn);
   taskQueue = run.catch(() => {});
@@ -206,6 +212,14 @@ function enqueue(fn) {
 
 async function askGemini({ prompt, new_chat = true, timeout_sec = 180, save_path = "", save_image_dir = "" }) {
   return enqueue(async () => {
+    if (lastRequestFinishedAt > 0 && MIN_COOLDOWN_MS > 0) {
+      const elapsed = Date.now() - lastRequestFinishedAt;
+      const targetCooldown = MIN_COOLDOWN_MS + randInt(0, 1800);
+      if (elapsed < targetCooldown) {
+        await sleep(targetCooldown - elapsed);
+      }
+    }
+
     const st = await getStatus();
     if (!st.cdp_connected) {
       throw new Error(`CDP not connected on 127.0.0.1:${CDP_PORT}. Call gemini_launch first.`);
@@ -237,11 +251,11 @@ async function askGemini({ prompt, new_chat = true, timeout_sec = 180, save_path
         }
         // Wait for editor ready
         for (let i = 0; i < 30; i++) {
-          await sleep(300);
+          await sleep(randInt(280, 460));
           const ok = await cdp.eval(`Boolean(document.querySelector('div.ql-editor[contenteditable="true"], rich-textarea [contenteditable="true"], [role="textbox"][contenteditable="true"]'))`);
           if (ok) break;
         }
-        await sleep(400);
+        await humanPause(700, 1400);
       }
 
       // Count existing responses before sending (same selector as polling!)
@@ -250,30 +264,45 @@ async function askGemini({ prompt, new_chat = true, timeout_sec = 180, save_path
         return mr.length ? mr.length : document.querySelectorAll('message-content').length;
       })()`);
 
-      // Inject prompt directly into DOM without touching clipboard or window focus
-      const injectResult = await cdp.eval(`((text) => {
+      // Focus editor naturally and insert text via browser-native execCommand('insertText')
+      // (triggers full Quill/input event pipeline & works reliably even when Chrome is minimized)
+      const insertRes = await cdp.eval(`((text) => {
         const editor = document.querySelector('div.ql-editor[contenteditable="true"], rich-textarea [contenteditable="true"], [role="textbox"][contenteditable="true"]');
         if (!editor) return { ok: false, error: 'Editor not found' };
         editor.focus();
-        editor.textContent = '';
-        const lines = text.split('\\n');
-        for (const line of lines) {
-          const p = document.createElement('p');
-          p.textContent = line || '\\u200B';
-          editor.appendChild(p);
+        let ok = false;
+        try {
+          document.execCommand('selectAll', false, null);
+          ok = document.execCommand('insertText', false, text);
+          if (ok) {
+            editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+            editor.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        } catch {
+          ok = false;
         }
-        editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
-        editor.dispatchEvent(new Event('change', { bubbles: true }));
-        return { ok: true, len: editor.innerText.length };
+        if (!ok || editor.innerText.trim().length === 0) {
+          editor.textContent = '';
+          const lines = text.split('\\n');
+          for (const line of lines) {
+            const p = document.createElement('p');
+            p.textContent = line || '\\u200B';
+            editor.appendChild(p);
+          }
+          editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+          editor.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        return { ok: true, len: editor.innerText.trim().length, method: ok ? 'execCommand' : 'dom_fallback' };
       })(${JSON.stringify(prompt)})`);
 
-      if (!injectResult?.ok) {
-        throw new Error(`Failed to inject prompt: ${injectResult?.error || "unknown"}`);
+      if (!insertRes?.ok || insertRes.len === 0) {
+        throw new Error(`Failed to insert prompt: ${insertRes?.error || "empty editor"}`);
       }
 
-      await sleep(350);
+      // Human-like pause before sending
+      await humanPause(700, 1500);
 
-      // Click send button via DOM (completely background, zero focus steal)
+      // Click Send button natively (proven reliable in minimized background Chrome); fallback to Enter key
       const sendResult = await cdp.eval(`(() => {
         const selectors = [
           'button.send-button:not([disabled])',
@@ -285,7 +314,7 @@ async function askGemini({ prompt, new_chat = true, timeout_sec = 180, save_path
         ];
         for (const sel of selectors) {
           const btn = document.querySelector(sel);
-          if (btn && btn.offsetParent !== null) {
+          if (btn) {
             btn.click();
             return { ok: true, selector: sel };
           }
@@ -294,7 +323,6 @@ async function askGemini({ prompt, new_chat = true, timeout_sec = 180, save_path
       })()`);
 
       if (!sendResult?.ok) {
-        // Fallback: dispatch Enter key event directly to editor
         await cdp.eval(`(() => {
           const editor = document.querySelector('div.ql-editor[contenteditable="true"], rich-textarea [contenteditable="true"], [role="textbox"][contenteditable="true"]');
           if (editor) {
@@ -303,7 +331,7 @@ async function askGemini({ prompt, new_chat = true, timeout_sec = 180, save_path
         })()`);
       }
 
-      // Poll until generation finishes and text/images stabilize
+      // Poll with randomized human-like jitter until generation finishes and stabilizes
       const deadline = Date.now() + Math.max(15, timeout_sec) * 1000;
       let lastSignature = "";
       let lastText = "";
@@ -312,7 +340,7 @@ async function askGemini({ prompt, new_chat = true, timeout_sec = 180, save_path
       const startTime = Date.now();
 
       while (Date.now() < deadline) {
-        await sleep(1000);
+        await sleep(randInt(900, 1550));
         const snap = await cdp.eval(`(() => {
           const responses = Array.from(document.querySelectorAll('model-response'));
           const fallbackNodes = responses.length ? responses : Array.from(document.querySelectorAll('message-content'));
@@ -434,6 +462,7 @@ async function askGemini({ prompt, new_chat = true, timeout_sec = 180, save_path
                   if (saved) savedImages.push(saved);
                 }
               }
+              lastRequestFinishedAt = Date.now();
               return {
                 ok: true,
                 elapsed_sec: elapsedSec,
@@ -654,7 +683,7 @@ function startMcpStdio() {
           result: {
             protocolVersion: "2024-11-05",
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: "GeminiDock-Win", version: "0.2.0" },
+            serverInfo: { name: "GeminiDock-Win", version: "0.2.1" },
             instructions:
               "Background Windows CDP bridge to the user's logged-in Gemini Pro/Ultra web account. Call gemini_status first; if not connected, call gemini_launch; then use gemini_ask or gemini_followup to offload research, batch prompts, or second-opinion reviews silently without touching mouse or clipboard.",
           },
@@ -700,7 +729,9 @@ if (cliArgs.includes("--status")) {
   const savePath = saveIdx >= 0 ? cliArgs[saveIdx + 1] : "";
   const imgIdx = cliArgs.indexOf("--save-image-dir");
   const saveImageDir = imgIdx >= 0 ? cliArgs[imgIdx + 1] : "";
-  askGemini({ prompt, new_chat: newChat, save_path: savePath, save_image_dir: saveImageDir })
+  const timeoutIdx = cliArgs.indexOf("--timeout");
+  const timeoutSec = timeoutIdx >= 0 ? Number(cliArgs[timeoutIdx + 1]) : 180;
+  askGemini({ prompt, new_chat: newChat, timeout_sec: timeoutSec, save_path: savePath, save_image_dir: saveImageDir })
     .then((r) => console.log(JSON.stringify(r, null, 2)))
     .catch((e) => {
       console.error(e.message);

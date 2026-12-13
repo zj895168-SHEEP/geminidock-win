@@ -1,6 +1,6 @@
 {
   "name": "geminidock-win",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Zero-dependency Windows background MCP server that bridges your logged-in Gemini Web (Pro/Ultra) into Antigravity, Claude Code, Cursor, and Codex via local Chrome CDP — with Markdown extraction and full-resolution image export.",
   "type": "module",
   "main": "server.mjs",
